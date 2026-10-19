@@ -221,8 +221,39 @@ Every significant technical choice is recorded here with its reasoning. This mak
 - Simplifies document metadata tracking and downstream evaluation of retrieval correctness.
 - PDF pages frequently end at logical section or thematic breaks, making page boundaries natural segmentation points.
 
+## Decision 014 — Cosine Similarity via L2 Normalization and FAISS IndexFlatIP
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: FAISS natively supports Euclidean ($L_2$) distance (`IndexFlatL2`) and Inner Product (`IndexFlatIP`). Dense semantic search in RAG typically requires Cosine Similarity so that vector magnitude (text length) does not bias relevance scores.
+
+**Decision**: Normalize all vectors to unit Euclidean norm ($||v||_2 = 1.0$) upon generation, and use `faiss.IndexFlatIP` for indexing and querying.
+
+**Rationale**:
+- For unit vectors $u$ and $v$, the inner product $u \cdot v$ is mathematically identical to their cosine similarity: $\cos(u, v) = \frac{u \cdot v}{\|u\| \|v\|} = u \cdot v$.
+- `IndexFlatIP` computes dot products at hardware C++/BLAS speed, yielding exact (non-approximated) cosine similarity without needing distance inversion formulas.
+- Output similarity scores are directly interpretable between -1.0 and 1.0 (with positive semantic matches typically scoring > 0.4).
+
+---
+
+## Decision 015 — Parallel Companion Metadata Store for FAISS Vector Provenance
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: FAISS is a specialized C++ matrix library optimized exclusively for floating-point calculations. It does not store string payloads, filenames, or arbitrary JSON metadata alongside vectors.
+
+**Decision**: Maintain a companion metadata store (`List[Dict[str, Any]]`) alongside the FAISS index, where integer row index $i$ in FAISS corresponds 1:1 with element $i$ in the metadata store.
+
+**Rationale**:
+- Completely decouples high-performance vector arithmetic from structured application data.
+- Allows saving the raw index via `faiss.write_index` and metadata via standard `json.dump`, keeping persistence straightforward and transparent without external database drivers.
+- Facilitates quick inspection and debugging of retrieved passages.
+
 ---
 
 *New decisions will be appended as milestones progress.*
+
 
 

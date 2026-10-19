@@ -9,3 +9,7 @@ pytest==8.3.5
 
 # --- Milestone 2: Document Ingestion ---
 pymupdf==2.0.0
+
+# --- Milestone 4: Embeddings and Vector Search ---
+sentence-transformers==6.1.0
+faiss-cpu==1.15.1
