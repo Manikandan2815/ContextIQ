@@ -253,6 +253,40 @@ Every significant technical choice is recorded here with its reasoning. This mak
 
 ---
 
+## Decision 016 — Configurable Top-k Semantic Retrieval Service
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: Once documents are chunked and indexed in FAISS, a user question must be mapped to the most relevant passages. We need a clean, decoupled retrieval interface that handles question validation, vector encoding, nearest-neighbor searching, and result ranking without mixing LLM generation logic.
+
+**Decision**: Implement a dedicated `Retriever` class and `retrieve_relevant_chunks()` functional helper in `backend/app/retrieval/service.py` with configurable `top_k` (default: 4).
+
+**Rationale**:
+- **Query Embeddings**: The user question is encoded into the identical 384-dimensional latent space using `all-MiniLM-L6-v2` and normalized to unit $L_2$ norm. This ensures the query vector directly aligns with indexed document chunk vectors.
+- **Top-k Retrieval**: Rather than returning all documents or relying on arbitrary threshold cutoffs, top-k retrieval retrieves the $k$ closest neighbors in vector space. A default of $k=4$ provides sufficient context (~2000 characters) for an 8k context LLM without saturating prompt token budgets or introducing excessive distracting noise.
+- **Configurable $k$**: Exposing $k$ as a parameter enables evaluation sweeps in Milestone 8 (e.g. testing Recall@1, Recall@3, Recall@5).
+- **Graceful Edge Cases**: Returns an empty list (`[]`) if the index is uninitialized or contains 0 vectors, preventing crashes when querying an empty library.
+
+---
+
+## Decision 017 — Strict Separation of Retrieval and Answer Generation
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: In many beginner RAG implementations, retrieval and LLM response generation are coupled in a single function (e.g., `ask_question(query)` directly calls OpenAI or Groq). 
+
+**Decision**: Strictly separate semantic retrieval (`Retriever.retrieve()`) from response generation (`Generator.generate()`). Retrieval terminates at ranked `SearchResult` objects carrying text, scores, and metadata. Answer synthesis is reserved for Milestone 6.
+
+**Rationale**:
+- **Modular Evaluation**: Retrieval quality (Hit@k, MRR) can be measured and debugged completely independently of LLM hallucinations or prompt formatting errors.
+- **Observability and Citations**: Developers and end-users can inspect the exact passages, page numbers, and similarity scores retrieved before any LLM generates an answer.
+- **Cost & Latency Control**: If retrieval returns zero results or scores below an acceptable relevance threshold, the system can choose not to call paid or rate-limited LLM inference APIs at all.
+- **Similarity Score Transparency**: Cosine similarity scores from FAISS dot products ($[-1.0, 1.0]$) quantify how close the query is to each chunk in embedding space, providing confidence metrics for downstream components.
+
+---
+
 *New decisions will be appended as milestones progress.*
 
 

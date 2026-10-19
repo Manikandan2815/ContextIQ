@@ -95,12 +95,21 @@ See [SPEC.md](SPEC.md) for the full milestone plan.
 | ✅     | 2. PDF/TXT ingestion |
 | ✅     | 3. Configurable chunking |
 | ✅     | 4. Embeddings and FAISS indexing |
-| ⬜     | 5. Top-k retrieval |
+| ✅     | 5. Top-k retrieval |
 | ⬜     | 6. Groq generation with citations |
 | ⬜     | 7. Evaluation dataset and metrics |
 | ⬜     | 8. Experiments and reranking |
 | ⬜     | 9. React UI (library, chat, dashboard) |
 | ⬜     | 10. Integration, reliability, deployment |
+
+## Retrieval Architecture (Milestone 5)
+
+ContextIQ implements a decoupled semantic retrieval service in `backend/app/retrieval/`:
+
+- **Query Embeddings**: Natural language user questions are transformed into 384-dimensional dense vectors using Sentence Transformers (`all-MiniLM-L6-v2`) and normalized to unit $L_2$ length.
+- **Top-k Retrieval**: Searches the pre-built `FAISSIndex` using inner product similarity (`IndexFlatIP`), returning the top $k$ closest passages (default: 4). Configurable $k$ enables rigorous recall vs. precision parameter sweeps.
+- **Similarity Scores**: Because both chunk embeddings and query vectors are unit-normalized ($||v||_2 = 1.0$), FAISS inner products equal exact cosine similarity values between -1.0 and +1.0. Strong semantic matches score above 0.5.
+- **Retrieval vs. Generation**: Retrieval isolates the "R" in RAG. It strictly returns ranked passages with verified provenance (file, page number, chunk ID, text, score). It deliberately does *not* call an LLM, synthesize answers, or risk hallucination, allowing retrieval precision to be benchmarked independently before answer generation (Milestone 6).
 
 ## Documentation
 
