@@ -93,7 +93,7 @@ See [SPEC.md](SPEC.md) for the full milestone plan.
 | ✅     | 0. Project structure and documentation |
 | ✅     | 1. Flask health endpoint + React frontend |
 | ✅     | 2. PDF/TXT ingestion |
-| ⬜     | 3. Configurable chunking |
+| ✅     | 3. Configurable chunking |
 | ⬜     | 4. Embeddings and FAISS indexing |
 | ⬜     | 5. Top-k retrieval |
 | ⬜     | 6. Groq generation with citations |

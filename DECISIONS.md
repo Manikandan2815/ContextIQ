@@ -187,5 +187,42 @@ Every significant technical choice is recorded here with its reasoning. This mak
 
 ---
 
+## Decision 012 — Initial Character Chunk Size (500) and Overlap (50)
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: RAG retrieval requires breaking down lengthy documents into passages small enough to fit within embedding model context windows and specific enough to yield high retrieval relevance.
+
+**Decision**: Implement a sliding-window character chunker with a default `chunk_size` of 500 characters and `overlap` of 50 characters (10% overlap).
+
+**Rationale**:
+- 500 characters corresponds to approximately 80–120 English tokens, well within the 256/512 token ceiling of lightweight sentence embedding models like `all-MiniLM-L6-v2`.
+- A 50-character overlap (step = 450) mitigates the "boundary loss" problem, where a crucial concept or entity is bisected across consecutive chunks.
+- Parameters are passed as configurable arguments to facilitate Milestone 8 parameter sweeps (e.g., comparing 256, 512, 1024).
+
+**Known Limitations**:
+- Fixed-character chunking can cut across words or sentences if not tokenized or boundary-aware.
+- Tables, bulleted lists, and structured code blocks may lose syntactic integrity when split naively by character count.
+
+---
+
+## Decision 013 — Strict Page-Boundary Isolation for Chunks
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: In multi-page PDFs, chunks could either cross page boundaries to maintain exact window sizes or be strictly bounded by physical pages.
+
+**Decision**: Chunks are generated strictly *within* each individual document page. Text across distinct pages is never fused into a single chunk.
+
+**Rationale**:
+- Every retrieved chunk has unambiguous, single-page provenance (`[filename.pdf, Page 3]`), preventing citation ambiguity.
+- Simplifies document metadata tracking and downstream evaluation of retrieval correctness.
+- PDF pages frequently end at logical section or thematic breaks, making page boundaries natural segmentation points.
+
+---
+
 *New decisions will be appended as milestones progress.*
+
 
