@@ -1,0 +1,141 @@
+# Technical Decisions Log
+
+Every significant technical choice is recorded here with its reasoning. This makes the project credible for portfolio review and helps future-me understand *why* things are the way they are.
+
+---
+
+## Decision 001 — Hand-written pipeline (no LangChain / LlamaIndex)
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: Frameworks like LangChain and LlamaIndex provide convenient abstractions for RAG pipelines. However, this is a learning and portfolio project.
+
+**Decision**: Implement every pipeline stage (ingestion, chunking, embedding, retrieval, generation, evaluation) from scratch using only focused libraries (PyMuPDF, Sentence Transformers, FAISS, Groq SDK).
+
+**Rationale**:
+- Demonstrates deep understanding of each RAG component.
+- Makes the project a stronger resume signal — interviewers can see I understand what happens inside the abstractions.
+- Gives full control over evaluation and experimentation.
+
+---
+
+## Decision 002 — FAISS for vector search (not Pinecone / Weaviate / Chroma)
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: Many RAG tutorials use managed vector databases. Our document corpus is small enough to fit in memory.
+
+**Decision**: Use FAISS (CPU, flat index) for vector storage and similarity search.
+
+**Rationale**:
+- Zero external services — everything runs locally.
+- FAISS is battle-tested at Meta scale; overkill quality-wise for our needs but zero-cost.
+- Index files can be saved/loaded from disk, so persistence is simple.
+- Keeps deployment simple (no database server to manage).
+
+---
+
+## Decision 003 — Sentence Transformers for local embeddings
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: We need dense vector representations of text chunks. Options: OpenAI embeddings (paid API), Cohere (paid), or local models.
+
+**Decision**: Use the `sentence-transformers` library with `all-MiniLM-L6-v2` (384-dim, ~80 MB).
+
+**Rationale**:
+- Free — no API costs during development or evaluation.
+- Runs locally — no network latency during indexing.
+- `all-MiniLM-L6-v2` is a well-benchmarked model with a good speed/quality trade-off.
+- Can be swapped for a larger model later if needed.
+
+---
+
+## Decision 004 — Groq for LLM generation
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: We need an LLM to generate answers from retrieved context. Options: OpenAI, Anthropic, local models, Groq.
+
+**Decision**: Use Groq API with a model like `llama-3.1-8b-instant` or `mixtral-8x7b-32768`.
+
+**Rationale**:
+- Extremely fast inference (custom LPU hardware).
+- Generous free tier for development.
+- Simple REST API, easy to integrate.
+- API key is stored server-side only — never exposed to the frontend.
+
+---
+
+## Decision 005 — Separate frontend and backend
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: We could build a monolithic Flask app with Jinja templates or separate the UI.
+
+**Decision**: React + Vite + TypeScript frontend communicating with Flask via REST API.
+
+**Rationale**:
+- Mirrors real-world production architectures.
+- Allows independent development and testing of each layer.
+- TypeScript catches frontend bugs at compile time.
+- Vite provides near-instant hot reload during development.
+
+---
+
+## Decision 006 — PyMuPDF for PDF extraction
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: Need to extract text from PDFs while preserving page numbers for citation.
+
+**Decision**: Use PyMuPDF (`fitz`) for PDF text extraction.
+
+**Rationale**:
+- Fast C-based extraction, significantly faster than `pdfplumber` or `PyPDF2`.
+- Page-level iteration makes it trivial to attach page metadata to each text block.
+- Handles most PDF layouts reliably.
+
+---
+
+## Decision 007 — SQLite for metadata storage
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: We need to store document metadata (filename, upload date, page count) and chunk metadata (chunk ID, source doc, page number). The data volume is small.
+
+**Decision**: Use SQLite via Python's built-in `sqlite3` module.
+
+**Rationale**:
+- Zero configuration — it's a single file.
+- Included in Python's standard library.
+- More than sufficient for our metadata volume.
+- Can be upgraded to PostgreSQL later if needed without changing query logic much.
+
+---
+
+## Decision 008 — Custom evaluation scripts (no RAGAS / DeepEval)
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: Frameworks like RAGAS provide automated RAG evaluation. However, they are opaque and add heavy dependencies.
+
+**Decision**: Write custom Python scripts to compute Hit@k, Recall@k, MRR, faithfulness, and answer correctness.
+
+**Rationale**:
+- Full transparency into how each metric is calculated.
+- Manually verified test dataset ensures evaluation integrity.
+- Easier to extend with custom experiments (chunk size sweeps, reranking comparisons).
+- Avoids "black-box metric" criticism in interviews.
+
+---
+
+*New decisions will be appended as milestones progress.*

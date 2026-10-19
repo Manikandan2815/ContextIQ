@@ -1,0 +1,41 @@
+# ContextIQ .gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+venv/
+.venv/
+
+# Environment variables — NEVER commit secrets
+.env
+
+# FAISS index (large binary files)
+backend/data/index/*.faiss
+backend/data/index/*.pkl
+
+# Node
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test / coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# SQLite databases (generated at runtime)
+*.db

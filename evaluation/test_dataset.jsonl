@@ -1,0 +1,2 @@
+# Evaluation test dataset — populated in Milestone 7.
+# Each line is a JSON object with: query, relevant_chunk_ids, reference_answer.

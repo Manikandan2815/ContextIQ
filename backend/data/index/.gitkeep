@@ -1,0 +1,2 @@
+# This directory holds the FAISS index files.
+# Files here are not committed to git (see .gitignore).
