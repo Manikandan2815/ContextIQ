@@ -93,14 +93,31 @@ Every significant technical choice is recorded here with its reasoning. This mak
 **Date**: 2026-10-19
 **Status**: Accepted
 
-**Context**: Need to extract text from PDFs while preserving page numbers for citation.
+**Context**: Need to extract text from PDFs while preserving page numbers for citation. Alternatives considered: `pypdf`, `pdfplumber`, `unstructured`.
 
-**Decision**: Use PyMuPDF (`fitz`) for PDF text extraction.
+**Decision**: Use PyMuPDF (`pymupdf`, version 2.0+) for PDF text extraction.
 
 **Rationale**:
-- Fast C-based extraction, significantly faster than `pdfplumber` or `PyPDF2`.
-- Page-level iteration makes it trivial to attach page metadata to each text block.
-- Handles most PDF layouts reliably.
+- C-based MuPDF engine provides high performance and low memory footprint compared to pure-Python parsers.
+- Page-level iteration (`doc[page_index]`) maps directly to 1-indexed document pages, making source citations (`[filename, page N]`) deterministic.
+- Modern `pymupdf` package eliminates legacy `fitz` deprecation warnings.
+- Robust error handling for corrupt, empty, encrypted, or image-only PDFs.
+
+---
+
+## Decision 011 — Unified Document and Page Data Model
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: Downstream chunking and embedding pipelines need a consistent schema regardless of whether the input file was a multi-page PDF or a single-page TXT.
+
+**Decision**: Define typed dataclasses `DocumentPage` and `IngestedDocument`. TXT files are treated as 1-page documents, providing identical access patterns (`doc.pages[i].text`, `doc.pages[i].metadata`).
+
+**Rationale**:
+- Decouples downstream stages (chunking, indexing) from file format specifics.
+- Provides native serialization (`.to_dict()`) for REST APIs and logging.
+- Guarantees `source`, `page`, and `file_type` metadata are attached to every page.
 
 ---
 
