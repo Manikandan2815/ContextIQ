@@ -138,4 +138,37 @@ Every significant technical choice is recorded here with its reasoning. This mak
 
 ---
 
+## Decision 009 — Flask App Factory Pattern
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: We need to configure the Flask application and register routes for testing and production runtime.
+
+**Decision**: Implement the `create_app()` factory function pattern instead of declaring a global `app = Flask(__name__)` instance.
+
+**Rationale**:
+- Avoids global state and circular imports.
+- Allows test suites (e.g. `pytest`) to instantiate isolated test applications without side effects.
+- Organizes routes into cohesive Flask blueprints (`health_bp`).
+
+---
+
+## Decision 010 — Dual Connectivity: Explicit CORS and Vite Dev Proxy
+
+**Date**: 2026-10-19
+**Status**: Accepted
+
+**Context**: During development, the React frontend runs on port 5173 while Flask runs on port 5000. Browser security blocks unauthorized cross-origin requests.
+
+**Decision**: Configure `flask-cors` on the backend restricted specifically to `http://localhost:5173`, and configure Vite's dev server proxy to forward `/api` requests to `http://localhost:5000`.
+
+**Rationale**:
+- Explicit origin restriction (`origins=["http://localhost:5173"]`) prevents wildcard security vulnerabilities (`*`).
+- The Vite proxy provides seamless relative URL calls (`/api/...`) during development and production previews.
+- Ensures robust testing across multiple development environments.
+
+---
+
 *New decisions will be appended as milestones progress.*
+

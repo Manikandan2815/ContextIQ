@@ -1,2 +1,8 @@
 # ContextIQ Backend Dependencies
 # Populated incrementally as milestones are completed.
+
+# --- Milestone 1: Flask backend + health endpoint ---
+flask==3.1.1
+flask-cors==5.0.1
+python-dotenv==1.1.0
+pytest==8.3.5
