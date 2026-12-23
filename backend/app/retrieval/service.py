@@ -27,6 +27,10 @@ from app.embeddings import (
 
 DEFAULT_TOP_K = 4
 
+# When a reranker is enabled, FAISS first fetches this many candidates (or
+# top_k if larger) and the cross-encoder reorders them down to top_k.
+DEFAULT_RERANK_CANDIDATE_K = 10
+
 
 def validate_query(query: str) -> str:
     """
@@ -85,10 +89,18 @@ class Retriever:
         index: Optional[FAISSIndex] = None,
         embedder: Optional[EmbeddingGenerator] = None,
         default_top_k: int = DEFAULT_TOP_K,
+        reranker: Optional[object] = None,
+        rerank_candidate_k: Optional[int] = None,
     ):
         self.index = index
         self.embedder = embedder or EmbeddingGenerator()
         self.default_top_k = validate_top_k(default_top_k)
+        self.reranker = reranker
+        self.rerank_candidate_k = (
+            validate_top_k(rerank_candidate_k)
+            if rerank_candidate_k is not None
+            else DEFAULT_RERANK_CANDIDATE_K
+        )
 
     def retrieve(
         self,
@@ -125,8 +137,19 @@ class Retriever:
         # Convert question to dense embedding vector (1, dimension)
         query_vector = self.embedder.embed_query(cleaned_query)
 
-        # Search FAISS index
-        results = self.index.search(query_vector, top_k=effective_top_k)
+        # Search FAISS index. Without a reranker this is a single top-k search.
+        # With a reranker, fetch a wider candidate pool first.
+        search_k = effective_top_k
+        if self.reranker is not None:
+            search_k = max(self.rerank_candidate_k, effective_top_k)
+        results = self.index.search(query_vector, top_k=search_k)
+
+        if self.reranker is not None and results:
+            results = self.reranker.rerank(
+                query=cleaned_query,
+                results=results,
+                top_k=effective_top_k,
+            )
 
         return results
 
@@ -136,6 +159,8 @@ def retrieve_relevant_chunks(
     index: Optional[FAISSIndex],
     embedder: Optional[EmbeddingGenerator] = None,
     top_k: int = DEFAULT_TOP_K,
+    reranker: Optional[object] = None,
+    rerank_candidate_k: Optional[int] = None,
 ) -> List[SearchResult]:
     """
     Functional convenience helper to retrieve chunks for a query.
@@ -145,9 +170,17 @@ def retrieve_relevant_chunks(
         index: Target FAISSIndex (or None).
         embedder: Optional custom EmbeddingGenerator.
         top_k: Number of chunks to retrieve (default: 4).
+        reranker: Optional reranker with rerank(query, results, top_k).
+        rerank_candidate_k: Optional FAISS candidate pool when reranking.
 
     Returns:
         List[SearchResult]: Ranked results sorted by descending similarity score.
     """
-    retriever = Retriever(index=index, embedder=embedder, default_top_k=top_k)
+    retriever = Retriever(
+        index=index,
+        embedder=embedder,
+        default_top_k=top_k,
+        reranker=reranker,
+        rerank_candidate_k=rerank_candidate_k,
+    )
     return retriever.retrieve(query, top_k=top_k)

@@ -41,6 +41,7 @@ Context_AI/
 │   │   ├── chunking/         # Text splitting
 │   │   ├── embeddings/       # Vector encoding
 │   │   ├── retrieval/        # Passage search
+│   │   ├── reranking/        # Optional cross-encoder reranker
 │   │   ├── generation/       # LLM answer generation
 │   │   └── evaluation/       # Metrics computation
 │   ├── tests/                # pytest test suite
@@ -98,7 +99,7 @@ See [SPEC.md](SPEC.md) for the full milestone plan.
 | ✅     | 5. Top-k retrieval |
 | ✅     | 6. Groq generation with citations |
 | ✅     | 7. Evaluation dataset and metrics |
-| ✅     | 8. Parameter experiments (reranking deferred) |
+| ✅     | 8. Parameter experiments and cross-encoder reranking |
 | ⬜     | 9. React UI (library, chat, dashboard) |
 | ⬜     | 10. Integration, reliability, deployment |
 
@@ -137,7 +138,6 @@ python run_evaluation.py --no-judge          # lexical generation metrics only
 - Each combination rebuilds a fresh FAISS index in a temporary directory; the main index is never modified.
 - Gold chunk IDs are remapped from the baseline 500/50 chunking to each experiment chunk size by overlapping source character spans.
 - Full results (including per-query details) are saved to `evaluation/experiments.json`, and one summary table plus the best setting are printed.
-- Reranking is intentionally not implemented yet (deferred until requested).
 
 ```bash
 cd backend
@@ -146,6 +146,21 @@ python run_experiments.py --no-judge   # deterministic lexical generation metric
 ```
 
 Current results and the chosen setting are recorded in Decision 021 of `DECISIONS.md`.
+
+### Cross-Encoder Reranking
+
+`backend/app/reranking/` adds an optional local cross-encoder reranker (`cross-encoder/ms-marco-MiniLM-L-6-v2`, included with `sentence-transformers`). When a `CrossEncoderReranker` is passed to `Retriever`, FAISS first fetches a wider candidate pool (default 10) and the cross-encoder reorders those candidates down to `top_k`. The original FAISS similarity score is kept in `metadata["retrieval_score"]`. Without a reranker, retrieval behaves exactly as before.
+
+`backend/run_reranking_experiment.py` compares FAISS-only retrieval with reranked retrieval across every `chunk_size` × `top_k` setting, saving full results to `evaluation/reranking.json` and printing one comparison table plus deltas:
+
+```bash
+cd backend
+python run_reranking_experiment.py                    # full evaluation
+python run_reranking_experiment.py --skip-generation  # retrieval metrics only
+python run_reranking_experiment.py --no-judge         # lexical generation metrics
+```
+
+Current reranking results and the chosen setting are recorded in Decision 022 of `DECISIONS.md`.
 
 ## Documentation
 

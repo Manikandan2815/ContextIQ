@@ -16,7 +16,7 @@ For each combination:
 Saves complete results to evaluation/experiments.json and prints one summary
 table plus the best setting and why it was chosen.
 
-Reranking is NOT part of Milestone 8. No new dependencies are used.
+Reranking is compared separately by run_reranking_experiment.py. No new dependencies are used.
 
 Usage (run from the backend directory):
     python run_experiments.py

@@ -367,6 +367,45 @@ Every significant technical choice is recorded here with its reasoning. This mak
 
 ---
 
+## Decision 022 — Milestone 8 Follow-up: Optional Cross-Encoder Reranking
+
+**Date**: 2026-12-23
+**Status**: Accepted
+
+**Context**: After the Milestone 8 parameter sweep, reranking was explicitly deferred pending approval. It was then requested as the next step. The spec calls for an optional cross-encoder reranker after FAISS retrieval, compared against the FAISS-only baseline, without adding new dependencies.
+
+**Decision**: Add `backend/app/reranking/` with `CrossEncoderReranker`, which lazy-loads `sentence-transformers`' `CrossEncoder` using `cross-encoder/ms-marco-MiniLM-L-6-v2` (sentence-transformers is already a dependency; this downloads model weights on first use). Extend `Retriever` with optional `reranker` and `rerank_candidate_k` (default 10): when a reranker is supplied, FAISS fetches `max(rerank_candidate_k, top_k)` candidates and the cross-encoder reorders them down to `top_k`, preserving the original FAISS score in `metadata["retrieval_score"]`. Without a reranker, retrieval behavior is unchanged. Add `backend/run_reranking_experiment.py`, which compares `rerank=False/True` across the same `chunk_size` in `[300, 500, 800]` × `top_k` in `[3, 5]` grid, rebuilding a temporary index per chunk size, remapping gold chunk IDs as in Decision 021, saving full results to `evaluation/reranking.json`, and printing one table plus deltas and the best setting.
+
+**Results** (23 examples: 20 answerable, 3 unanswerable; candidate pool 10; retrieval metrics only):
+
+| chunk_size | top_k | rerank | Hit@k | Recall@k | MRR | Faithfulness | Answer correctness | Negative refusal accuracy |
+|---:|---:|:---:|---:|---:|---:|---:|---:|---:|
+| 300 | 3 | no | 1.0000 | 0.5192 | 0.9167 | n/a | n/a | n/a |
+| 300 | 3 | yes | 1.0000 | 0.5158 | 1.0000 | n/a | n/a | n/a |
+| 300 | 5 | no | 1.0000 | 0.6275 | 0.9167 | n/a | n/a | n/a |
+| 300 | 5 | yes | 1.0000 | 0.6208 | 1.0000 | n/a | n/a | n/a |
+| 500 | 3 | no | 1.0000 | 0.5375 | 0.9500 | n/a | n/a | n/a |
+| 500 | 3 | yes | 1.0000 | 0.5292 | 1.0000 | n/a | n/a | n/a |
+| 500 | 5 | no | 1.0000 | 0.6000 | 0.9500 | n/a | n/a | n/a |
+| 500 | 5 | yes | 1.0000 | 0.6458 | 1.0000 | n/a | n/a | n/a |
+| 800 | 3 | no | 1.0000 | 0.8750 | 0.9167 | n/a | n/a | n/a |
+| 800 | 3 | yes | 1.0000 | 0.8750 | 0.9750 | n/a | n/a | n/a |
+| 800 | 5 | no | 1.0000 | 0.9000 | 0.9167 | n/a | n/a | n/a |
+| 800 | 5 | yes | 1.0000 | 0.9500 | 0.9750 | n/a | n/a | n/a |
+
+**Findings and chosen settings**:
+- Reranking improves MRR in all 6 baseline settings and raises the equal-weight retrieval composite (mean of Hit@k, Recall@k, MRR) in all 6: 300/3 `0.8119→0.8386`, 300/5 `0.8481→0.8736`, 500/3 `0.8292→0.8431`, 500/5 `0.8500→0.8819`, 800/3 `0.9306→0.9500`, 800/5 `0.9389→0.9750`.
+- Recall@k dips slightly in three small-chunk settings because reordering can push a gold chunk out of a tiny top_k; at 800/5 it improves `0.9000→0.9500`, and at 800/3 it is unchanged.
+- The best retrieval-only setting is `chunk_size=800`, `top_k=5`, `rerank=True` (Hit@5 `1.0000`, Recall@5 `0.9500`, MRR `0.9750`, composite `0.9750`). For the Decision 021 generation-selected configuration `chunk_size=800`, `top_k=3`, enabling reranking lifts MRR `0.9167→0.9750` with Recall unchanged at `0.8750`.
+- Reranking is kept optional (`Retriever(reranker=None)` by default) because cross-encoder scoring adds latency and downloads model weights on first use. Experiments opt in explicitly; callers can enable it per request.
+
+**Run caveats**:
+- The live run used `--skip-generation` (retrieval-only) because the free-tier Groq key's per-model daily request limit was exhausted; generation metrics are therefore `n/a`. `run_reranking_experiment.py` runs the full evaluation by default when quota is available.
+- No new dependency was added: `sentence-transformers` already provides `CrossEncoder`. The reranker model weights (`cross-encoder/ms-marco-MiniLM-L-6-v2`, ~90 MB) are downloaded and cached locally on first use.
+- Candidate pool size was fixed at 10; tuning `rerank_candidate_k` is left for a future experiment.
+
+---
+
 *New decisions will be appended as milestones progress.*
 
 
