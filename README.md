@@ -98,7 +98,7 @@ See [SPEC.md](SPEC.md) for the full milestone plan.
 | ✅     | 5. Top-k retrieval |
 | ✅     | 6. Groq generation with citations |
 | ✅     | 7. Evaluation dataset and metrics |
-| ⬜     | 8. Experiments and reranking |
+| ✅     | 8. Parameter experiments (reranking deferred) |
 | ⬜     | 9. React UI (library, chat, dashboard) |
 | ⬜     | 10. Integration, reliability, deployment |
 
@@ -128,6 +128,24 @@ python run_evaluation.py              # full evaluation (retrieval + Groq genera
 python run_evaluation.py --skip-generation   # retrieval-only offline run
 python run_evaluation.py --no-judge          # lexical generation metrics only
 ```
+
+## Experiments (Milestone 8)
+
+`backend/run_experiments.py` runs the existing evaluation for every combination of `chunk_size` in `[300, 500, 800]` and `top_k` in `[3, 5]`:
+
+- Overlap is fixed at the default 50 characters for all settings.
+- Each combination rebuilds a fresh FAISS index in a temporary directory; the main index is never modified.
+- Gold chunk IDs are remapped from the baseline 500/50 chunking to each experiment chunk size by overlapping source character spans.
+- Full results (including per-query details) are saved to `evaluation/experiments.json`, and one summary table plus the best setting are printed.
+- Reranking is intentionally not implemented yet (deferred until requested).
+
+```bash
+cd backend
+python run_experiments.py              # full run with Groq judge
+python run_experiments.py --no-judge   # deterministic lexical generation metrics
+```
+
+Current results and the chosen setting are recorded in Decision 021 of `DECISIONS.md`.
 
 ## Documentation
 

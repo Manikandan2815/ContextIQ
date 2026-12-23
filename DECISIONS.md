@@ -337,6 +337,36 @@ Every significant technical choice is recorded here with its reasoning. This mak
 
 ---
 
+## Decision 021 — Milestone 8 Parameter Experiments: Chunk Size and top_k Grid
+
+**Date**: 2026-12-23
+**Status**: Accepted
+
+**Context**: Milestone 8 requires controlled comparison of chunk size and retrieval depth using the existing evaluation pipeline. The gold dataset chunk IDs were authored against the default 500/50 chunking, so IDs for other chunk sizes must be remapped for retrieval metrics to remain valid.
+
+**Decision**: Add `backend/run_experiments.py`, which evaluates every combination of `chunk_size` in `[300, 500, 800]` and `top_k` in `[3, 5]` (overlap fixed at 50 chars). For each combination it rebuilds the FAISS index inside a temporary directory, remaps gold `relevant_chunk_ids` by overlapping character spans on the same page, runs the existing `evaluate_dataset()`, saves all results to `evaluation/experiments.json`, and prints one table plus the best setting. The best setting is chosen by the equal-weight mean of Hit@k, Recall@k, MRR, faithfulness, answer correctness, and negative refusal accuracy, with ties broken by lower `top_k` then smaller `chunk_size`. Reranking is deliberately not added yet.
+
+**Results** (23 examples: 20 answerable, 3 unanswerable; 3 source documents; chunk counts vary per setting):
+
+| chunk_size | top_k | Hit@k | Recall@k | MRR | Faithfulness | Answer correctness | Negative refusal accuracy |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 3 | 1.0000 | 0.5192 | 0.9167 | 0.7912 | 0.5942 | 0.6667 |
+| 300 | 5 | 1.0000 | 0.6275 | 0.9167 | 0.8237 | 0.6190 | 0.6667 |
+| 500 | 3 | 1.0000 | 0.5375 | 0.9500 | 0.8491 | 0.6653 | 0.6667 |
+| 500 | 5 | 1.0000 | 0.6000 | 0.9500 | 0.8364 | 0.6245 | 0.6667 |
+| 800 | 3 | 1.0000 | 0.8750 | 0.9167 | 0.8816 | 0.6460 | 0.6667 |
+| 800 | 5 | 1.0000 | 0.9000 | 0.9167 | 0.8662 | 0.5910 | 0.6667 |
+
+**Chosen settings**: `chunk_size=800`, `top_k=3`, composite score `0.8310` (highest). It has the best faithfulness and answer correctness among the 800 settings and the highest overall composite. `chunk_size=800, top_k=5` has slightly higher Recall@k (0.9000 vs 0.8750) but lower faithfulness/correctness and extra retrieval cost, so it loses on the composite. All settings had Hit@k = 1.0; negative refusal accuracy was 0.6667 for all settings (one of three unanswerable questions failed to refuse consistently).
+
+**Run caveats**:
+- The live run used deterministic lexical generation metrics (`--no-judge`) because the free-tier Groq key hit its 100 requests/day limit when attempting the full 276-call LLM-judge grid. `run_experiments.py` defaults to the Groq LLM judge when quota is available; the lexical fallback is the same deterministic scorer defined in Decision 019.
+- To stay within per-model free-tier quotas during that run, the 23 queries were partitioned across three available Groq models (8/8/7 queries) with each query consistently assigned to the same model across all six settings (paired design). Retrieval metrics do not depend on generation model; generation metric comparisons remain paired across settings.
+- Chunk sizes are measured in characters (consistent with the existing chunker), not tokens. Overlap was fixed at 50 characters; changing overlap is left for a future experiment.
+- Reranking was not added in Milestone 8. It requires a separate decision/implementation step.
+
+---
+
 *New decisions will be appended as milestones progress.*
 
 

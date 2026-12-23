@@ -56,21 +56,19 @@ def discover_documents(documents_dir: Path) -> List[Path]:
     return files
 
 
-def build_index(
+def collect_chunks(
     documents_dir: Path,
-    index_dir: Path,
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     overlap: int = DEFAULT_CHUNK_OVERLAP,
-    embedder: Optional[EmbeddingGenerator] = None,
-) -> Dict[str, Any]:
+) -> tuple[List[TextChunk], List[Dict[str, Any]]]:
     """
-    Ingest, chunk, embed, and index every supported document in a directory.
+    Ingest and chunk every supported document in a directory.
 
-    Returns a summary dictionary with counts and the paths written.
+    Returns:
+        (all_chunks, per_document_summary). Useful for experiments that need
+        the chunk spans (start_char/end_char) without building an index.
     """
     document_files = discover_documents(documents_dir)
-    embedder = embedder or EmbeddingGenerator()
-
     all_chunks: List[TextChunk] = []
     per_document: List[Dict[str, Any]] = []
 
@@ -85,11 +83,33 @@ def build_index(
             "chunks": len(chunks),
         })
 
+    return all_chunks, per_document
+
+
+def build_index(
+    documents_dir: Path,
+    index_dir: Path,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+    overlap: int = DEFAULT_CHUNK_OVERLAP,
+    embedder: Optional[EmbeddingGenerator] = None,
+) -> Dict[str, Any]:
+    """
+    Ingest, chunk, embed, and index every supported document in a directory.
+
+    Returns a summary dictionary with counts and the paths written.
+    """
+    all_chunks, per_document = collect_chunks(
+        documents_dir=documents_dir,
+        chunk_size=chunk_size,
+        overlap=overlap,
+    )
+
     if not all_chunks:
         raise ValueError(
             f"Documents in {documents_dir} produced no text chunks."
         )
 
+    embedder = embedder or EmbeddingGenerator()
     embeddings = embedder.embed_chunks(all_chunks)
     index = FAISSIndex(dimension=embedder.dimension)
     index.add_chunks(all_chunks, embeddings)
@@ -117,7 +137,7 @@ def build_index(
 
     return {
         "documents": per_document,
-        "total_documents": len(document_files),
+        "total_documents": len(per_document),
         "total_chunks": len(all_chunks),
         "total_vectors": index.total_vectors,
         "dimension": embedder.dimension,
