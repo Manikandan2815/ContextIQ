@@ -287,6 +287,23 @@ Every significant technical choice is recorded here with its reasoning. This mak
 
 ---
 
+## Decision 018 — Grounded Answer Generation with Groq, Low Temperature, and Citations
+
+**Date**: 2026-12-05
+**Status**: Accepted
+
+**Context**: Once Milestone 5 retrieves the top-$k$ relevant document chunks, the system needs an LLM to synthesize a clear, factual response without inventing information or hiding where facts came from.
+
+**Decision**: Implement `build_prompt()` and `generate_answer()` in `backend/app/generation/service.py` using the Groq Python SDK (`llama-3.1-8b-instant` configurable via `GROQ_MODEL`), temperature `0.1`, a strict "answer only from context" system instruction, and numbered `[1]`, `[2]` source citations.
+
+**Rationale**:
+- **Why Groq**: Groq provides ultra-fast inference via LPU hardware with a free developer tier and a clean official Python SDK, making interactive RAG responses and testing fast without paid GPU hosting.
+- **Why low temperature (`0.1`)**: Near-zero temperature makes token selection deterministic and conservative, minimizing creative extrapolation and keeping answers tightly aligned with the retrieved text.
+- **Why "answer only from context" prompt**: Explicitly restricting the model to the provided passages—and defining an exact fallback string (`"I don't know based on the provided documents."`)—prevents the LLM from relying on parametric memory when documents lack the answer. Returning early when zero chunks are retrieved also avoids unnecessary API calls.
+- **Why citations (`[1]`, `[2]` with file name and page)**: Labelling each context chunk with its index, source filename, and page number lets users verify every claim directly against the original document and enables future faithfulness evaluation in Milestone 7.
+
+---
+
 *New decisions will be appended as milestones progress.*
 
 

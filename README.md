@@ -96,7 +96,7 @@ See [SPEC.md](SPEC.md) for the full milestone plan.
 | ✅     | 3. Configurable chunking |
 | ✅     | 4. Embeddings and FAISS indexing |
 | ✅     | 5. Top-k retrieval |
-| ⬜     | 6. Groq generation with citations |
+| ✅     | 6. Groq generation with citations |
 | ⬜     | 7. Evaluation dataset and metrics |
 | ⬜     | 8. Experiments and reranking |
 | ⬜     | 9. React UI (library, chat, dashboard) |
