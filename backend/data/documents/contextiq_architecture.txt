@@ -1,0 +1,33 @@
+ContextIQ Architecture and Constraints
+
+ContextIQ is an evaluated Retrieval-Augmented Generation application built as
+a portfolio project for AI engineering. The backend is written in Python with
+Flask and uses an app factory function named create_app. The frontend is a
+React single-page application built with Vite and TypeScript. Recharts is the
+charting library planned for the evaluation dashboard.
+
+The project deliberately avoids LangChain and LlamaIndex. Every pipeline
+stage, including ingestion, chunking, embedding, indexing, retrieval,
+generation, and evaluation, is implemented by hand using focused libraries.
+PDF text extraction uses PyMuPDF and plain text files are read as UTF-8.
+Metadata is intended to be stored in SQLite through Python's built-in sqlite3
+module. No external vector database such as Pinecone or Weaviate is allowed;
+FAISS runs locally as an in-process index.
+
+The planned REST API endpoints are GET /api/health for liveness checks, POST
+/api/ingest for uploading and ingesting a document, GET /api/documents for
+listing ingested documents, POST /api/query for asking a question, GET
+/api/evaluation for fetching the latest evaluation results, and POST
+/api/experiments for running a parameter experiment. CORS is restricted to the
+frontend development origin at http://localhost:5173 and the Vite dev server
+proxies /api requests to Flask on port 5000.
+
+The development roadmap has eleven milestones from zero through ten. The last
+milestones cover building an evaluation dataset with retrieval and generation
+metrics, running controlled experiments on chunk size and top-k, adding an
+optional cross-encoder reranker, building the React document library, chat UI
+and evaluation dashboard, and finally integration tests, reliability work and
+deployment preparation. Evaluation is script-based and uses a manually
+curated JSONL dataset rather than a third-party evaluation platform. Planned
+parameter sweeps compare chunk sizes of 256, 512 and 1024 tokens and top-k
+values of 3, 5 and 10.

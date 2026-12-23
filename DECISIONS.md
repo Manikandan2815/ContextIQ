@@ -294,13 +294,46 @@ Every significant technical choice is recorded here with its reasoning. This mak
 
 **Context**: Once Milestone 5 retrieves the top-$k$ relevant document chunks, the system needs an LLM to synthesize a clear, factual response without inventing information or hiding where facts came from.
 
-**Decision**: Implement `build_prompt()` and `generate_answer()` in `backend/app/generation/service.py` using the Groq Python SDK (`llama-3.1-8b-instant` configurable via `GROQ_MODEL`), temperature `0.1`, a strict "answer only from context" system instruction, and numbered `[1]`, `[2]` source citations.
+**Decision**: Implement `build_prompt()` and `generate_answer()` in `backend/app/generation/service.py` using the Groq Python SDK (`openai/gpt-oss-20b`, configurable via `GROQ_MODEL`; originally configured with `llama-3.1-8b-instant`, which was later retired from the Groq API), temperature `0.1`, a strict "answer only from context" system instruction, and numbered `[1]`, `[2]` source citations.
 
 **Rationale**:
 - **Why Groq**: Groq provides ultra-fast inference via LPU hardware with a free developer tier and a clean official Python SDK, making interactive RAG responses and testing fast without paid GPU hosting.
 - **Why low temperature (`0.1`)**: Near-zero temperature makes token selection deterministic and conservative, minimizing creative extrapolation and keeping answers tightly aligned with the retrieved text.
 - **Why "answer only from context" prompt**: Explicitly restricting the model to the provided passages—and defining an exact fallback string (`"I don't know based on the provided documents."`)—prevents the LLM from relying on parametric memory when documents lack the answer. Returning early when zero chunks are retrieved also avoids unnecessary API calls.
 - **Why citations (`[1]`, `[2]` with file name and page)**: Labelling each context chunk with its index, source filename, and page number lets users verify every claim directly against the original document and enables future faithfulness evaluation in Milestone 7.
+
+---
+
+## Decision 019 — Custom Evaluation Metrics with Groq LLM Judge and Lexical Fallback
+
+**Date**: 2026-12-23
+**Status**: Accepted
+
+**Context**: Milestone 7 requires reproducible retrieval and generation metrics computed from a manually curated gold dataset, without a third-party evaluation platform.
+
+**Decision**: Implement pure metric functions and a runner in `backend/app/evaluation/`, use `evaluation/test_dataset.jsonl` as the gold JSONL dataset (comments and blank lines ignored), and score generation with a Groq LLM judge at temperature 0 that falls back to deterministic lexical metrics on API failure or when disabled.
+
+**Rationale**:
+- **Retrieval metrics**: Hit@k, Recall@k, and MRR are computed over answerable questions (non-empty `relevant_chunk_ids`) and averaged, keeping ranking quality measurable independently of generation.
+- **Unanswerable questions**: Represented with an empty `relevant_chunk_ids` list and the standard fallback reference answer; tracked via negative refusal accuracy rather than retrieval averages.
+- **LLM judge + lexical fallback**: The Groq judge captures semantic faithfulness and correctness, while token-level F1 and context token support keep evaluation fully offline, deterministic, and testable without API keys. An exact refusal answer is treated as faithful.
+- **Chunk ID coupling**: Gold chunk IDs follow the `filename_p_chunk` pattern, so the dataset must be re-authored or remapped if chunk size or overlap changes (relevant to Milestone 8 experiments).
+- **Dependency injection**: The runner accepts retriever, generator, and judge client as parameters so tests run without loading embedding models or making network calls.
+
+---
+
+## Decision 020 — Default Groq Model Updated to openai/gpt-oss-20b
+
+**Date**: 2026-12-23
+**Status**: Accepted
+
+**Context**: During the first live Milestone 7 evaluation run, Groq returned a 404 `model_not_found` error for `llama-3.1-8b-instant`; the model was no longer available to the account/project.
+
+**Decision**: Change `DEFAULT_GROQ_MODEL` in `backend/app/generation/service.py` to `openai/gpt-oss-20b` and update `.env.example` (and local `.env`) accordingly. `GROQ_MODEL` remains fully configurable.
+
+**Rationale**:
+- `openai/gpt-oss-20b` is available on the current Groq models endpoint and produces fast, grounded answers.
+- Keeping the model in an environment variable avoids code changes when Groq retires or renames models again.
 
 ---
 

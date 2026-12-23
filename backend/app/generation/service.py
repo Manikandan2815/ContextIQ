@@ -27,7 +27,7 @@ load_dotenv(dotenv_path=_ENV_PATH, override=False)
 load_dotenv(override=False)
 
 
-DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 DEFAULT_TEMPERATURE = 0.1
 
 UNKNOWN_ANSWER = "I don't know based on the provided documents."

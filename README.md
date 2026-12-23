@@ -97,7 +97,7 @@ See [SPEC.md](SPEC.md) for the full milestone plan.
 | ✅     | 4. Embeddings and FAISS indexing |
 | ✅     | 5. Top-k retrieval |
 | ✅     | 6. Groq generation with citations |
-| ⬜     | 7. Evaluation dataset and metrics |
+| ✅     | 7. Evaluation dataset and metrics |
 | ⬜     | 8. Experiments and reranking |
 | ⬜     | 9. React UI (library, chat, dashboard) |
 | ⬜     | 10. Integration, reliability, deployment |
@@ -110,6 +110,24 @@ ContextIQ implements a decoupled semantic retrieval service in `backend/app/retr
 - **Top-k Retrieval**: Searches the pre-built `FAISSIndex` using inner product similarity (`IndexFlatIP`), returning the top $k$ closest passages (default: 4). Configurable $k$ enables rigorous recall vs. precision parameter sweeps.
 - **Similarity Scores**: Because both chunk embeddings and query vectors are unit-normalized ($||v||_2 = 1.0$), FAISS inner products equal exact cosine similarity values between -1.0 and +1.0. Strong semantic matches score above 0.5.
 - **Retrieval vs. Generation**: Retrieval isolates the "R" in RAG. It strictly returns ranked passages with verified provenance (file, page number, chunk ID, text, score). It deliberately does *not* call an LLM, synthesize answers, or risk hallucination, allowing retrieval precision to be benchmarked independently before answer generation (Milestone 6).
+
+## Evaluation (Milestone 7)
+
+The evaluation pipeline lives in `backend/app/evaluation/` and is driven by `backend/run_evaluation.py`:
+
+- **Sample corpus**: `backend/data/documents/` contains two TXT notes and a two-page PDF guide used to build and evaluate the index.
+- **Gold dataset**: `evaluation/test_dataset.jsonl` has 23 curated questions (20 answerable, 3 unanswerable) with gold chunk IDs and reference answers.
+- **Retrieval metrics**: Hit@k, Recall@k, and MRR averaged over answerable questions.
+- **Generation metrics**: faithfulness and answer correctness scored by a Groq LLM judge at temperature 0, with a deterministic lexical fallback (token F1 and context token support) when the judge is disabled or unavailable.
+- **Results**: saved to `evaluation/results/metrics.json` and exposed by `GET /api/evaluation`.
+
+```bash
+cd backend
+python build_index.py                 # build FAISS index + chunks.json manifest
+python run_evaluation.py              # full evaluation (retrieval + Groq generation/judge)
+python run_evaluation.py --skip-generation   # retrieval-only offline run
+python run_evaluation.py --no-judge          # lexical generation metrics only
+```
 
 ## Documentation
 

@@ -1,0 +1,35 @@
+Retrieval-Augmented Generation (RAG) Overview
+
+Retrieval-Augmented Generation, or RAG, combines an information retrieval
+system with a generative large language model. Instead of relying only on
+the parameters the model memorized during training, a RAG system first finds
+relevant passages in a document collection and then provides those passages
+to the model as context for answering a user question.
+
+A typical RAG pipeline has five stages: document ingestion, text chunking,
+embedding generation, vector indexing and retrieval, and grounded answer
+generation. Document ingestion loads PDF and TXT files and preserves page
+numbers. Chunking splits each page into smaller overlapping passages so that
+embeddings stay focused and citations remain precise. Embeddings map text to
+dense vectors. A vector index stores those vectors and finds the closest
+passages for a new query. Generation sends the retrieved passages to the
+language model with instructions to answer only from the supplied context.
+
+ContextIQ uses the all-MiniLM-L6-v2 Sentence Transformer model, which produces
+384-dimensional embeddings. All vectors are normalized to unit L2 length so
+that the inner product computed by a FAISS IndexFlatIP equals cosine
+similarity. The default chunk size is 500 characters with a 50-character
+overlap, and chunks never cross physical page boundaries.
+
+Chunking quality matters for retrieval. Windows that are too small lose
+surrounding context, while windows that are too large mix unrelated topics and
+dilute the embedding. Overlap mitigates boundary loss when a key phrase falls
+between two chunks. The sliding window advances by chunk size minus overlap.
+
+Grounded generation uses the Groq API with the llama-3.1-8b-instant model and
+a low temperature of 0.1 to keep answers factual and repeatable. The prompt
+numbers each retrieved passage with its source file name and page number so
+the model can cite sources using [1], [2] style markers. If no passage is
+retrieved, the system returns I don't know based on the provided documents
+without calling the API. If the model cannot find the answer in the supplied
+context, it must reply with the same exact fallback sentence.

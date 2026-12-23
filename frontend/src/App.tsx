@@ -13,7 +13,7 @@ export const App: React.FC = () => {
           <div>
             <div className="brand-title-row">
               <h1 className="brand-title">ContextIQ</h1>
-              <span className="milestone-badge">Milestone 1: Foundation</span>
+              <span className="milestone-badge">Milestone 7: Evaluation</span>
             </div>
             <p className="brand-subtitle">
               Evaluated Retrieval-Augmented Generation (RAG) System
@@ -50,13 +50,13 @@ export const App: React.FC = () => {
 
           <div className="arch-arrow" aria-hidden="true">&#x2192;</div>
 
-          <div className="arch-card pending">
+          <div className="arch-card active">
             <div className="arch-card-header">
               <span className="arch-step">03</span>
               <span className="arch-name">RAG Pipeline</span>
             </div>
-            <p className="arch-desc">PyMuPDF Ingestion, Sentence Transformers, FAISS Index, and Groq LLaMA generation.</p>
-            <div className="arch-status queue">Upcoming (Milestones 2–6)</div>
+            <p className="arch-desc">PyMuPDF ingestion and chunking, Sentence Transformers embeddings, FAISS index, Groq generation, and evaluation metrics.</p>
+            <div className="arch-status active">Implemented (Milestones 2–7)</div>
           </div>
         </section>
 

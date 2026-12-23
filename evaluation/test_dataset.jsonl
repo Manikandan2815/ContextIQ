@@ -1,2 +1,29 @@
-# Evaluation test dataset — populated in Milestone 7.
-# Each line is a JSON object with: query, relevant_chunk_ids, reference_answer.
+# ContextIQ gold evaluation dataset (Milestone 7).
+# Lines starting with '#' and blank lines are ignored by the loader.
+# Each remaining line is a JSON object with:
+#   query               : natural language question (string)
+#   relevant_chunk_ids  : list of gold chunk IDs (empty list for unanswerable questions)
+#   reference_answer    : gold reference answer (string)
+{"query": "What is Retrieval-Augmented Generation?", "relevant_chunk_ids": ["rag_overview.txt_p1_c0"], "reference_answer": "Retrieval-Augmented Generation, or RAG, combines an information retrieval system with a generative large language model, retrieving relevant passages from a document collection and providing them to the model as context for answering a user question."}
+{"query": "What are the five stages of a typical RAG pipeline?", "relevant_chunk_ids": ["rag_overview.txt_p1_c0", "rag_overview.txt_p1_c1"], "reference_answer": "Document ingestion, text chunking, embedding generation, vector indexing and retrieval, and grounded answer generation."}
+{"query": "Which embedding model does ContextIQ use and how many dimensions does it produce?", "relevant_chunk_ids": ["rag_overview.txt_p1_c2"], "reference_answer": "ContextIQ uses the all-MiniLM-L6-v2 Sentence Transformer model, which produces 384-dimensional embeddings."}
+{"query": "Why are vectors L2 normalized in ContextIQ?", "relevant_chunk_ids": ["rag_overview.txt_p1_c2"], "reference_answer": "Vectors are normalized to unit L2 length so that the inner product computed by a FAISS IndexFlatIP equals cosine similarity."}
+{"query": "What is the default chunk size and overlap in ContextIQ?", "relevant_chunk_ids": ["rag_overview.txt_p1_c2"], "reference_answer": "The default chunk size is 500 characters with a 50-character overlap."}
+{"query": "Why does text chunking use overlap?", "relevant_chunk_ids": ["rag_overview.txt_p1_c3"], "reference_answer": "Overlap mitigates boundary loss when a key phrase falls between two chunks."}
+{"query": "What model and temperature does grounded generation use?", "relevant_chunk_ids": ["rag_overview.txt_p1_c3"], "reference_answer": "Grounded generation uses the Groq API with the llama-3.1-8b-instant model and a low temperature of 0.1."}
+{"query": "What should the system return if no passage is retrieved?", "relevant_chunk_ids": ["rag_overview.txt_p1_c4"], "reference_answer": "It returns \"I don't know based on the provided documents.\" without calling the API."}
+{"query": "Which frontend framework and build tool does ContextIQ use?", "relevant_chunk_ids": ["contextiq_architecture.txt_p1_c0"], "reference_answer": "The frontend is a React single-page application built with Vite and TypeScript."}
+{"query": "Which frameworks does ContextIQ deliberately avoid?", "relevant_chunk_ids": ["contextiq_architecture.txt_p1_c0", "contextiq_architecture.txt_p1_c1"], "reference_answer": "ContextIQ deliberately avoids LangChain and LlamaIndex."}
+{"query": "What library is used for PDF text extraction and how is metadata stored?", "relevant_chunk_ids": ["contextiq_architecture.txt_p1_c1"], "reference_answer": "PDF text extraction uses PyMuPDF, and metadata is intended to be stored in SQLite through Python's built-in sqlite3 module."}
+{"query": "List the planned REST API endpoints in ContextIQ.", "relevant_chunk_ids": ["contextiq_architecture.txt_p1_c2"], "reference_answer": "GET /api/health, POST /api/ingest, GET /api/documents, POST /api/query, GET /api/evaluation, and POST /api/experiments."}
+{"query": "What CORS origin and Flask port are used during development?", "relevant_chunk_ids": ["contextiq_architecture.txt_p1_c2"], "reference_answer": "CORS is restricted to http://localhost:5173 and Flask runs on port 5000."}
+{"query": "What chunk sizes and top-k values are planned for parameter sweeps?", "relevant_chunk_ids": ["contextiq_architecture.txt_p1_c4"], "reference_answer": "Planned parameter sweeps compare chunk sizes of 256, 512 and 1024 tokens and top-k values of 3, 5 and 10."}
+{"query": "What does Hit@k measure?", "relevant_chunk_ids": ["evaluation_guide.pdf_p1_c0"], "reference_answer": "Hit@k is a binary metric that equals 1.0 when at least one relevant chunk appears among the top-k retrieved passages and 0.0 otherwise."}
+{"query": "How is Recall@k calculated?", "relevant_chunk_ids": ["evaluation_guide.pdf_p1_c1"], "reference_answer": "Recall@k is the number of relevant chunks that appear in the top-k results divided by the total number of relevant chunks for the question."}
+{"query": "How is reciprocal rank defined for a single query?", "relevant_chunk_ids": ["evaluation_guide.pdf_p1_c1", "evaluation_guide.pdf_p1_c2"], "reference_answer": "It is 1 divided by the 1-based position of the first relevant chunk in the ranked result list, or 0 if no relevant chunk is retrieved. If the first relevant chunk is ranked third, the reciprocal rank is 0.333."}
+{"query": "What two generation metrics does ContextIQ use?", "relevant_chunk_ids": ["evaluation_guide.pdf_p2_c0"], "reference_answer": "Faithfulness and answer correctness."}
+{"query": "What does the lexical fallback use to estimate answer correctness and faithfulness?", "relevant_chunk_ids": ["evaluation_guide.pdf_p2_c1", "evaluation_guide.pdf_p2_c2"], "reference_answer": "Answer correctness is token-level F1 between the candidate and reference answers, and faithfulness is the fraction of answer tokens supported by the context."}
+{"query": "What fields are required in each JSONL evaluation example?", "relevant_chunk_ids": ["evaluation_guide.pdf_p2_c2", "evaluation_guide.pdf_p2_c3"], "reference_answer": "Three required fields: query (a string), relevant_chunk_ids (a list of chunk identifiers), and reference_answer (the gold answer string)."}
+{"query": "Who won the 2022 FIFA World Cup and what was the final score?", "relevant_chunk_ids": [], "reference_answer": "I don't know based on the provided documents."}
+{"query": "What is the capital of Mars?", "relevant_chunk_ids": [], "reference_answer": "I don't know based on the provided documents."}
+{"query": "How many employees work at ContextIQ and what is its annual revenue?", "relevant_chunk_ids": [], "reference_answer": "I don't know based on the provided documents."}
