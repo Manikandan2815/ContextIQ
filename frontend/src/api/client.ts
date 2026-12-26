@@ -64,6 +64,17 @@ export interface EvaluationResponse {
   message?: string;
 }
 
+/** Error that also keeps the HTTP status so pages can handle 404 specially. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 // In development, VITE_API_BASE_URL defaults to http://localhost:5000.
 // If empty, relative requests (e.g., '/api/health') use the Vite dev proxy.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000';
@@ -72,7 +83,15 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000
  * Fetch JSON from the backend and turn non-2xx responses into readable errors.
  */
 async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, options);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, options);
+  } catch {
+    throw new ApiError(
+      0,
+      'We could not reach the backend. Make sure the server is running, then try again.',
+    );
+  }
 
   let data: unknown = null;
   try {
@@ -83,8 +102,9 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const errorBody = data as { message?: string } | null;
-    throw new Error(
-      errorBody?.message ?? `Request failed: ${response.status} ${response.statusText}`,
+    throw new ApiError(
+      response.status,
+      errorBody?.message ?? `Request failed (${response.status}). Please try again.`,
     );
   }
 
