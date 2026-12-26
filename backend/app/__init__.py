@@ -47,9 +47,11 @@ def create_app():
     # reusable module.  We import and register each blueprint here so
     # the app knows about all its endpoints.
     # ------------------------------------------------------------------ #
+    from app.routes.api import api_bp
     from app.routes.evaluation import evaluation_bp
     from app.routes.health import health_bp
     app.register_blueprint(health_bp)
     app.register_blueprint(evaluation_bp)
+    app.register_blueprint(api_bp)
 
     return app
