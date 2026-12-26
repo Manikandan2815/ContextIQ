@@ -47,7 +47,9 @@ from app.generation import UNKNOWN_ANSWER
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-REAL_DATASET_PATH = REPO_ROOT / "evaluation" / "test_dataset.jsonl"
+# The old sample corpus dataset is kept as sample_test_dataset.jsonl because its
+# chunk IDs belong to the sample documents, not the real corpus.
+REAL_DATASET_PATH = REPO_ROOT / "evaluation" / "sample_test_dataset.jsonl"
 
 
 # ============================================================================
