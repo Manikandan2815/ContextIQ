@@ -75,9 +75,9 @@ export class ApiError extends Error {
   }
 }
 
-// In development, VITE_API_BASE_URL defaults to http://localhost:5000.
-// If empty, relative requests (e.g., '/api/health') use the Vite dev proxy.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000';
+// In development, relative /api requests go through the Vite proxy to Flask.
+// Set VITE_API_BASE_URL only when the API is hosted on a different origin.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
 /**
  * Fetch JSON from the backend and turn non-2xx responses into readable errors.
