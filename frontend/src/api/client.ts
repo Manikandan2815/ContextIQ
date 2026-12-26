@@ -2,7 +2,7 @@
  * ContextIQ API Client
  *
  * Centralized API client module for communicating with the Flask backend.
- * Provides strongly-typed helper functions for backend endpoints.
+ * Provides typed helpers for every endpoint used by the UI.
  */
 
 export interface HealthResponse {
@@ -11,30 +11,133 @@ export interface HealthResponse {
   version: string;
 }
 
+export interface DocumentInfo {
+  file_name: string;
+  chunk_count: number;
+}
+
+export interface DocumentsResponse {
+  status: string;
+  documents: DocumentInfo[];
+}
+
+export interface IngestResponse {
+  status: string;
+  file_name: string;
+  pages: number;
+  chunk_count: number;
+}
+
+export interface Citation {
+  number: number;
+  file_name: string;
+  page: number;
+  chunk_text: string;
+}
+
+export interface QueryResponse {
+  status: string;
+  question: string;
+  answer: string;
+  grounded: boolean;
+  citations: Citation[];
+}
+
+export interface EvaluationConfig {
+  top_k?: number;
+  num_examples?: number;
+  num_answerable?: number;
+  num_unanswerable?: number;
+  [key: string]: unknown;
+}
+
+export interface EvaluationResults {
+  config?: EvaluationConfig;
+  retrieval?: Record<string, number | null>;
+  generation?: Record<string, number | string | null> | null;
+  [key: string]: unknown;
+}
+
+export interface EvaluationResponse {
+  status: string;
+  results?: EvaluationResults;
+  message?: string;
+}
+
 // In development, VITE_API_BASE_URL defaults to http://localhost:5000.
 // If empty, relative requests (e.g., '/api/health') use the Vite dev proxy.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000';
 
 /**
- * Fetch the health status from the backend API.
- *
- * Sends an HTTP GET request to /api/health and returns the parsed JSON response.
- * Throws an Error if the HTTP status indicates failure or if network fails.
+ * Fetch JSON from the backend and turn non-2xx responses into readable errors.
  */
-export async function getHealth(): Promise<HealthResponse> {
-  const url = `${API_BASE_URL}/api/health`;
+async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, options);
 
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: {
-      'Accept': 'application/json',
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Health check request failed: ${response.status} ${response.statusText}`);
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
   }
 
-  const data: HealthResponse = await response.json();
-  return data;
+  if (!response.ok) {
+    const errorBody = data as { message?: string } | null;
+    throw new Error(
+      errorBody?.message ?? `Request failed: ${response.status} ${response.statusText}`,
+    );
+  }
+
+  return data as T;
+}
+
+/** Fetch the health status from the backend API. */
+export async function getHealth(): Promise<HealthResponse> {
+  return requestJson<HealthResponse>('/api/health', {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
+}
+
+/** List uploaded documents and their chunk counts. */
+export async function getDocuments(): Promise<DocumentsResponse> {
+  return requestJson<DocumentsResponse>('/api/documents', {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
+}
+
+/** Upload a PDF/TXT file; the backend saves it and rebuilds the index. */
+export async function ingestDocument(file: File): Promise<IngestResponse> {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  // Do not set Content-Type manually: the browser adds the multipart boundary.
+  return requestJson<IngestResponse>('/api/ingest', {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+/** Ask a question grounded in the indexed documents. */
+export async function queryDocuments(
+  question: string,
+  topK = 4,
+): Promise<QueryResponse> {
+  return requestJson<QueryResponse>('/api/query', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ question, top_k: topK }),
+  });
+}
+
+/** Load the latest saved evaluation metrics. */
+export async function getEvaluation(): Promise<EvaluationResponse> {
+  return requestJson<EvaluationResponse>('/api/evaluation', {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
 }
