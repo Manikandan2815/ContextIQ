@@ -49,9 +49,11 @@ def create_app():
     # ------------------------------------------------------------------ #
     from app.routes.api import api_bp
     from app.routes.evaluation import evaluation_bp
+    from app.routes.experiments import experiments_bp
     from app.routes.health import health_bp
     app.register_blueprint(health_bp)
     app.register_blueprint(evaluation_bp)
+    app.register_blueprint(experiments_bp)
     app.register_blueprint(api_bp)
 
     return app

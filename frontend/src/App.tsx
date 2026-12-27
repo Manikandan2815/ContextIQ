@@ -1,55 +1,128 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getHealth } from './api/client';
+import { MoonIcon, SunIcon } from './components/Icons';
 import { ChatPage } from './pages/ChatPage';
+import { DocumentsPage } from './pages/DocumentsPage';
 import { EvaluationPage } from './pages/EvaluationPage';
-import { UploadPage } from './pages/UploadPage';
 import './App.css';
 
-type Page = 'upload' | 'chat' | 'evaluation';
+type Page = 'chat' | 'documents' | 'evaluation';
+type Theme = 'dark' | 'light';
+type BackendState = 'checking' | 'online' | 'offline';
 
-const pages: { id: Page; label: string }[] = [
-  { id: 'upload', label: 'Upload' },
+const PAGES: { id: Page; label: string }[] = [
   { id: 'chat', label: 'Chat' },
+  { id: 'documents', label: 'Documents' },
   { id: 'evaluation', label: 'Evaluation' },
 ];
 
+/** Follow prefers-color-scheme on first load; the toggle only lives in memory. */
+function getInitialTheme(): Theme {
+  const preset = document.documentElement.dataset.theme;
+  if (preset === 'light' || preset === 'dark') {
+    return preset;
+  }
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
 export default function App() {
-  const [page, setPage] = useState<Page>('upload');
+  const [page, setPage] = useState<Page>('chat');
+  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [backendState, setBackendState] = useState<BackendState>('checking');
+  const [backendDetail, setBackendDetail] = useState('');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
+
+  // Poll /api/health so the status dot in the top bar stays current.
+  useEffect(() => {
+    let active = true;
+    const checkHealth = () => {
+      getHealth()
+        .then((health) => {
+          if (active) {
+            setBackendState(health.status === 'ok' ? 'online' : 'offline');
+            setBackendDetail(health.service);
+          }
+        })
+        .catch((err: unknown) => {
+          if (active) {
+            setBackendState('offline');
+            setBackendDetail(err instanceof Error ? err.message : 'Backend not reachable');
+          }
+        });
+    };
+    checkHealth();
+    const timer = window.setInterval(checkHealth, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const statusLabel =
+    backendState === 'online'
+      ? 'API online'
+      : backendState === 'offline'
+        ? 'API offline'
+        : 'API checking';
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
 
   return (
-    <div className="app-container">
-      <header className="app-header">
-        <div className="header-brand">
-          <div className="brand-logo" aria-hidden="true">&#x2728;</div>
-          <div>
-            <h1 className="brand-title">ContextIQ</h1>
-            <p className="brand-subtitle">Evaluated Retrieval-Augmented Generation</p>
-          </div>
+    <>
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+
+      <header className="topbar">
+        <div className="topbar-left">
+          <span className="wordmark">ContextIQ</span>
+          <nav className="topbar-nav" aria-label="Primary navigation">
+            {PAGES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`nav-tab${page === item.id ? ' is-active' : ''}`}
+                onClick={() => setPage(item.id)}
+                aria-current={page === item.id ? 'page' : undefined}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
         </div>
 
-        <nav className="nav-tabs" aria-label="Main navigation">
-          {pages.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`nav-tab ${page === item.id ? 'active' : ''}`}
-              onClick={() => setPage(item.id)}
-              aria-current={page === item.id ? 'page' : undefined}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        <div className="topbar-right">
+          <span
+            className="api-status"
+            title={backendDetail || statusLabel}
+            aria-label={`Backend status: ${statusLabel}`}
+          >
+            <span className={`status-dot is-${backendState}`} aria-hidden="true" />
+            <span className="status-label">{statusLabel}</span>
+          </span>
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={() => setTheme(nextTheme)}
+            aria-label={`Switch to ${nextTheme} theme`}
+            title={`Switch to ${nextTheme} theme`}
+          >
+            {theme === 'dark' ? <SunIcon size={15} /> : <MoonIcon size={15} />}
+          </button>
+        </div>
       </header>
 
-      <main className="app-main">
-        {page === 'upload' && <UploadPage />}
-        {page === 'chat' && <ChatPage />}
+      <main id="main-content" className="app-main">
+        {/* Chat stays mounted so in-memory conversation survives tab switches. */}
+        <div hidden={page !== 'chat'}>
+          <ChatPage />
+        </div>
+        {page === 'documents' && <DocumentsPage />}
         {page === 'evaluation' && <EvaluationPage />}
       </main>
-
-      <footer className="app-footer">
-        <p>ContextIQ — Evaluated RAG Engineering Portfolio</p>
-      </footer>
-    </div>
+    </>
   );
 }

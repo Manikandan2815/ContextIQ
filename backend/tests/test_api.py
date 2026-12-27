@@ -296,3 +296,135 @@ def test_query_reports_missing_api_key(tmp_path, monkeypatch, client):
 
     assert response.status_code == 500
     assert "GROQ_API_KEY" in response.get_json()["message"]
+
+
+def test_query_returns_retrieved_chunks_scores_and_timings(tmp_path, monkeypatch, client):
+    from app.embeddings import SearchResult
+
+    index_dir = tmp_path / "index"
+    index_dir.mkdir()
+    (index_dir / "index.faiss").write_bytes(b"fake index")
+    monkeypatch.setattr(api_routes, "INDEX_DIR", index_dir)
+
+    retrieved = [
+        SearchResult(
+            chunk_id="notes.pdf_p1_c0",
+            text="First passage",
+            source_document="notes.pdf",
+            page_number=1,
+            score=0.91,
+            metadata={},
+        ),
+        SearchResult(
+            chunk_id="notes.pdf_p2_c1",
+            text="Second passage",
+            source_document="notes.pdf",
+            page_number=2,
+            score=0.72,
+            metadata={},
+        ),
+    ]
+
+    class FakeIndex:
+        def load(self, path):
+            pass
+
+    class FakeEmbedder:
+        pass
+
+    class FakeRetriever:
+        def __init__(self, index=None, embedder=None, default_top_k=4):
+            pass
+
+        def retrieve(self, question, top_k=None):
+            return retrieved
+
+    def fake_generate_answer(question, chunks):
+        return {
+            "answer": "Use the second source [2].",
+            "grounded": True,
+            "citations": [
+                {"number": 2, "file_name": "notes.pdf", "page": 2, "chunk_text": "Second passage"},
+            ],
+        }
+
+    monkeypatch.setattr(api_routes, "FAISSIndex", FakeIndex)
+    monkeypatch.setattr(api_routes, "EmbeddingGenerator", FakeEmbedder)
+    monkeypatch.setattr(api_routes, "Retriever", FakeRetriever)
+    monkeypatch.setattr(api_routes, "generate_answer", fake_generate_answer)
+    monkeypatch.setattr(api_routes, "get_groq_model", lambda: "test-model")
+
+    response = client.post(
+        "/api/query",
+        json={"question": "What is X?", "top_k": 2},
+    )
+
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["retrieved_chunks"] == [
+        {
+            "number": 1,
+            "rank": 1,
+            "chunk_id": "notes.pdf_p1_c0",
+            "file_name": "notes.pdf",
+            "page": 1,
+            "similarity_score": 0.91,
+            "chunk_text": "First passage",
+        },
+        {
+            "number": 2,
+            "rank": 2,
+            "chunk_id": "notes.pdf_p2_c1",
+            "file_name": "notes.pdf",
+            "page": 2,
+            "similarity_score": 0.72,
+            "chunk_text": "Second passage",
+        },
+    ]
+    assert data["citations"] == [
+        {"number": 2, "file_name": "notes.pdf", "page": 2, "chunk_text": "Second passage"}
+    ]
+    assert data["model"] == "test-model"
+    assert data["top_k"] == 2
+    assert isinstance(data["retrieval_ms"], (int, float))
+    assert data["retrieval_ms"] >= 0
+    assert isinstance(data["generation_ms"], (int, float))
+    assert data["generation_ms"] >= 0
+
+
+def test_documents_include_metadata_when_requested(tmp_path, monkeypatch, client):
+    documents_dir = tmp_path / "documents"
+    index_dir = tmp_path / "index"
+    documents_dir.mkdir()
+    index_dir.mkdir()
+
+    (documents_dir / "report.pdf").write_bytes(b"pdf")
+    (documents_dir / "notes.txt").write_text("text", encoding="utf-8")
+
+    manifest = [
+        {"source_document": "report.pdf", "page_number": 1},
+        {"source_document": "report.pdf", "page_number": 1},
+        {"source_document": "report.pdf", "page_number": 3},
+    ]
+    (index_dir / "chunks.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    monkeypatch.setattr(api_routes, "DOCUMENTS_DIR", documents_dir)
+    monkeypatch.setattr(api_routes, "INDEX_DIR", index_dir)
+
+    response = client.get("/api/documents?include_metadata=1")
+
+    assert response.status_code == 200
+    assert response.get_json()["documents"] == [
+        {
+            "file_name": "notes.txt",
+            "chunk_count": 0,
+            "file_type": "txt",
+            "pages": None,
+        },
+        {
+            "file_name": "report.pdf",
+            "chunk_count": 3,
+            "file_type": "pdf",
+            "pages": 2,
+        },
+    ]

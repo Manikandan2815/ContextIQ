@@ -12,14 +12,16 @@ the chunks.json manifest written by build_index.py.
 """
 
 import json
+import math
 import re
+import time
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request
 from werkzeug.utils import secure_filename
 
 from app.embeddings import EmbeddingGenerator, FAISSIndex
-from app.generation import generate_answer
+from app.generation import generate_answer, get_groq_model
 from app.ingestion import SUPPORTED_EXTENSIONS
 from app.retrieval import Retriever, validate_top_k
 from build_index import build_index
@@ -42,6 +44,61 @@ def _used_citations(answer: str, citations: list) -> list:
     """Keep only citations whose number appears as [N] in the answer."""
     used_numbers = {int(number) for number in re.findall(r"\[(\d+)\]", answer)}
     return [cite for cite in citations if cite.get("number") in used_numbers]
+
+
+def _optional_score(value) -> float | None:
+    """Return a finite float similarity score, or None when unavailable."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    score = float(value)
+    return score if math.isfinite(score) else None
+
+
+def _retrieved_chunks(chunks: list) -> list:
+    """Describe every retrieved chunk with its rank and similarity score."""
+    retrieved = []
+    for number, chunk in enumerate(chunks, start=1):
+        if isinstance(chunk, dict):
+            file_name = chunk.get("file_name") or chunk.get("source_document") or ""
+            page = chunk.get("page")
+            if page is None:
+                page = chunk.get("page_number")
+            text = chunk.get("chunk_text") or chunk.get("text") or ""
+            chunk_id = chunk.get("chunk_id")
+            score = chunk.get("similarity_score", chunk.get("score"))
+        else:
+            file_name = (
+                getattr(chunk, "source_document", None)
+                or getattr(chunk, "file_name", None)
+                or ""
+            )
+            page = getattr(chunk, "page_number", None)
+            if page is None:
+                page = getattr(chunk, "page", None)
+            text = (
+                getattr(chunk, "text", None)
+                or getattr(chunk, "chunk_text", None)
+                or (chunk if isinstance(chunk, str) else "")
+            )
+            chunk_id = getattr(chunk, "chunk_id", None)
+            score = getattr(chunk, "score", None)
+
+        page_number = page if isinstance(page, int) and not isinstance(page, bool) else None
+        resolved_id = (
+            str(chunk_id)
+            if chunk_id
+            else f"{file_name or 'chunk'}_p{page_number if page_number is not None else 'x'}_c{number - 1}"
+        )
+        retrieved.append({
+            "number": number,
+            "rank": number,
+            "chunk_id": resolved_id,
+            "file_name": str(file_name),
+            "page": page_number,
+            "similarity_score": _optional_score(score),
+            "chunk_text": str(text),
+        })
+    return retrieved
 
 
 @api_bp.route("/ingest", methods=["POST"])
@@ -97,8 +154,10 @@ def ingest_document():
 @api_bp.route("/documents", methods=["GET"])
 def list_documents():
     """List supported documents on disk with their chunk counts."""
-    # Read chunk counts from the manifest written by build_index.py.
+    # Read chunk counts and page sets from the manifest written by build_index.py.
+    include_metadata = request.args.get("include_metadata", "").lower() in {"1", "true", "yes"}
     chunk_counts = {}
+    pages_by_document = {}
     manifest_path = INDEX_DIR / "chunks.json"
     if manifest_path.exists():
         try:
@@ -109,8 +168,12 @@ def list_documents():
 
         for chunk in manifest:
             name = chunk.get("source_document")
-            if name:
-                chunk_counts[name] = chunk_counts.get(name, 0) + 1
+            if not name:
+                continue
+            chunk_counts[name] = chunk_counts.get(name, 0) + 1
+            page = chunk.get("page_number")
+            if isinstance(page, int) and not isinstance(page, bool):
+                pages_by_document.setdefault(name, set()).add(page)
 
     documents = []
     if DOCUMENTS_DIR.exists():
@@ -121,10 +184,16 @@ def list_documents():
             and not path.name.startswith(".")
             and path.suffix.lower() in SUPPORTED_EXTENSIONS
         )
-        documents = [
-            {"file_name": path.name, "chunk_count": chunk_counts.get(path.name, 0)}
-            for path in files
-        ]
+        for path in files:
+            info = {
+                "file_name": path.name,
+                "chunk_count": chunk_counts.get(path.name, 0),
+            }
+            if include_metadata:
+                pages = pages_by_document.get(path.name)
+                info["file_type"] = path.suffix.lower().lstrip(".")
+                info["pages"] = len(pages) if pages else None
+            documents.append(info)
 
     return jsonify({"status": "ok", "documents": documents})
 
@@ -152,6 +221,7 @@ def query_documents():
             404,
         )
 
+    retrieval_started = time.perf_counter()
     try:
         index = FAISSIndex()
         index.load(INDEX_DIR)
@@ -160,7 +230,9 @@ def query_documents():
         chunks = retriever.retrieve(question, top_k=top_k)
     except Exception as exc:
         return _error(f"Retrieval failed: {exc}", 500)
+    retrieval_ms = (time.perf_counter() - retrieval_started) * 1000
 
+    generation_started = time.perf_counter()
     try:
         result = generate_answer(question, chunks)
     except ValueError as exc:
@@ -169,6 +241,7 @@ def query_documents():
         return _error(str(exc), status_code)
     except RuntimeError as exc:
         return _error(str(exc), 502)
+    generation_ms = (time.perf_counter() - generation_started) * 1000
 
     answer = result.get("answer", "")
     citations = _used_citations(answer, result.get("citations", []))
@@ -179,4 +252,9 @@ def query_documents():
         "answer": answer,
         "grounded": bool(result.get("grounded", False)),
         "citations": citations,
+        "retrieved_chunks": _retrieved_chunks(chunks),
+        "model": result.get("model") or get_groq_model(),
+        "top_k": top_k,
+        "retrieval_ms": round(retrieval_ms, 2),
+        "generation_ms": round(generation_ms, 2),
     })
