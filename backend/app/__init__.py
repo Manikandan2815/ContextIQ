@@ -38,7 +38,14 @@ def create_app():
     #
     # We restrict CORS to only the frontend origin — not "*" (everything).
     # ------------------------------------------------------------------ #
-    CORS(app, origins=["http://localhost:5173"])
+    CORS(
+        app,
+        origins=[
+            "http://localhost:5173",
+            "https://manikandan2815.github.io",
+        ],
+        allow_private_network=True,
+    )
 
     # ------------------------------------------------------------------ #
     # Register route blueprints

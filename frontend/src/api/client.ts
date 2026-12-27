@@ -115,8 +115,12 @@ export class ApiError extends Error {
 }
 
 // In development, relative /api requests go through the Vite proxy to Flask.
-// Set VITE_API_BASE_URL only when the API is hosted on a different origin.
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+// Set VITE_API_BASE_URL when the API is hosted on a different origin.
+// On GitHub Pages the static frontend talks to the locally running Flask server.
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+const isGitHubPages =
+  typeof window !== 'undefined' && /\.github\.io$/i.test(window.location.hostname);
+const API_BASE_URL = configuredApiBase || (isGitHubPages ? 'http://127.0.0.1:5000' : '');
 const BACKEND_DOWN_MESSAGE =
   'Backend not reachable on port 5000. Start the Flask server with "python run.py" and try again.';
 
