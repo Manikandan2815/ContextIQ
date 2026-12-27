@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ContextIQ — Evaluated RAG system</title>
+  <meta name="description" content="ContextIQ is an evaluated Retrieval-Augmented Generation system built from scratch with Flask, FAISS, Groq, and React.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <p class="eyebrow">Project showcase</p>
+      <h1>ContextIQ</h1>
+      <p class="lead">Evaluated RAG system built from scratch: Flask, FAISS, Groq, React</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/Manikandan2815/ContextIQ" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
+        <!-- TODO: replace href="#" with the demo video URL once it is hosted. -->
+        <a class="btn btn-secondary" href="#" aria-disabled="true" title="Demo video URL pending">Watch demo</a>
+      </div>
+      <p class="note">Backend runs locally; this page is a project showcase.</p>
+    </header>
+
+    <section class="section" aria-labelledby="pipeline-title">
+      <div class="section-head">
+        <h2 id="pipeline-title">Pipeline</h2>
+        <p class="section-sub">End-to-end flow from raw documents to measured answers.</p>
+      </div>
+      <ol class="pipeline">
+        <li class="pipe-step">
+          <span class="pipe-num">01</span>
+          <h3>Ingestion</h3>
+          <p>PDF and TXT documents loaded with page-level metadata.</p>
+        </li>
+        <li class="pipe-step">
+          <span class="pipe-num">02</span>
+          <h3>Chunking</h3>
+          <p>Text split into overlapping character windows with source spans.</p>
+        </li>
+        <li class="pipe-step">
+          <span class="pipe-num">03</span>
+          <h3>Embeddings</h3>
+          <p>Local dense vectors from Sentence Transformers, L2-normalized.</p>
+        </li>
+        <li class="pipe-step">
+          <span class="pipe-num">04</span>
+          <h3>FAISS retrieval</h3>
+          <p>Top-k nearest passages via inner-product search over the index.</p>
+        </li>
+        <li class="pipe-step">
+          <span class="pipe-num">05</span>
+          <h3>Optional reranking</h3>
+          <p>Cross-encoder reorders a wider candidate pool before answering.</p>
+        </li>
+        <li class="pipe-step">
+          <span class="pipe-num">06</span>
+          <h3>Grounded generation</h3>
+          <p>Groq LLM answers with numbered citations and refusal on weak context.</p>
+        </li>
+        <li class="pipe-step">
+          <span class="pipe-num">07</span>
+          <h3>Evaluation</h3>
+          <p>Retrieval and generation metrics on a fixed question set.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section" aria-labelledby="screenshots-title">
+      <div class="section-head">
+        <h2 id="screenshots-title">Screenshots</h2>
+        <p class="section-sub">UI captures from the local React console.</p>
+      </div>
+      <div class="shots">
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="images/chat.png" alt="ContextIQ chat view with a grounded answer, citations, and retrieved context panel" width="1440" height="900" onerror="this.hidden = true">
+            <p class="shot-missing"><span>Add <code>docs/images/chat.png</code> to show the grounded chat view.</span></p>
+          </div>
+          <figcaption>Grounded chat with citations and retrieved context.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="images/not-found.png" alt="ContextIQ chat view showing a question not found in the documents" width="1440" height="900" onerror="this.hidden = true">
+            <p class="shot-missing"><span>Add <code>docs/images/not-found.png</code> to show the not-found state.</span></p>
+          </div>
+          <figcaption>Unsupported question: not found in documents.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="shot-frame">
+            <img src="images/evaluation.png" alt="ContextIQ evaluation view with metric tiles and per-setting results table" width="1440" height="900" onerror="this.hidden = true">
+            <p class="shot-missing"><span>Add <code>docs/images/evaluation.png</code> to show the evaluation view.</span></p>
+          </div>
+          <figcaption>Evaluation metrics and experiment results.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="results-title">
+      <div class="section-head">
+        <h2 id="results-title">Results</h2>
+        <p class="section-sub">
+          Copied from <code>evaluation/results/metrics.json</code> and
+          <code>evaluation/reranking.json</code>.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h3>Baseline evaluation</h3>
+        <p class="meta">
+          23 examples (20 answerable, 3 unanswerable) · top_k 4 · generation judge: groq
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Metric</th>
+                <th scope="col">Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Hit@k</td>
+                <td class="num">1.0000</td>
+              </tr>
+              <tr>
+                <td>Recall@k</td>
+                <td class="num">0.9250</td>
+              </tr>
+              <tr>
+                <td>MRR</td>
+                <td class="num">0.9250</td>
+              </tr>
+              <tr>
+                <td>Faithfulness</td>
+                <td class="num">0.9696</td>
+              </tr>
+              <tr>
+                <td>Answer correctness</td>
+                <td class="num">0.9522</td>
+              </tr>
+              <tr>
+                <td>Refusal accuracy</td>
+                <td class="num">1.0000</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Chunk size, top_k, and reranking sweep</h3>
+        <p class="meta">
+          23 examples · overlap 50 · retrieval metrics only (generation skipped) ·
+          best: chunk_size 800, top_k 5, rerank on (composite 0.9750)
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Chunk size</th>
+                <th scope="col">top_k</th>
+                <th scope="col">Rerank</th>
+                <th scope="col">Chunks</th>
+                <th scope="col">Hit@k</th>
+                <th scope="col">Recall@k</th>
+                <th scope="col">MRR</th>
+                <th scope="col">Composite</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num">300</td>
+                <td class="num">3</td>
+                <td>off</td>
+                <td class="num">31</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.5192</td>
+                <td class="num">0.9167</td>
+                <td class="num">0.8119</td>
+              </tr>
+              <tr>
+                <td class="num">300</td>
+                <td class="num">3</td>
+                <td>on</td>
+                <td class="num">31</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.5158</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.8386</td>
+              </tr>
+              <tr>
+                <td class="num">300</td>
+                <td class="num">5</td>
+                <td>off</td>
+                <td class="num">31</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.6275</td>
+                <td class="num">0.9167</td>
+                <td class="num">0.8481</td>
+              </tr>
+              <tr>
+                <td class="num">300</td>
+                <td class="num">5</td>
+                <td>on</td>
+                <td class="num">31</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.6208</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.8736</td>
+              </tr>
+              <tr>
+                <td class="num">500</td>
+                <td class="num">3</td>
+                <td>off</td>
+                <td class="num">19</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.5375</td>
+                <td class="num">0.9500</td>
+                <td class="num">0.8292</td>
+              </tr>
+              <tr>
+                <td class="num">500</td>
+                <td class="num">3</td>
+                <td>on</td>
+                <td class="num">19</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.5292</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.8431</td>
+              </tr>
+              <tr>
+                <td class="num">500</td>
+                <td class="num">5</td>
+                <td>off</td>
+                <td class="num">19</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.6000</td>
+                <td class="num">0.9500</td>
+                <td class="num">0.8500</td>
+              </tr>
+              <tr>
+                <td class="num">500</td>
+                <td class="num">5</td>
+                <td>on</td>
+                <td class="num">19</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.6458</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.8819</td>
+              </tr>
+              <tr>
+                <td class="num">800</td>
+                <td class="num">3</td>
+                <td>off</td>
+                <td class="num">11</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.8750</td>
+                <td class="num">0.9167</td>
+                <td class="num">0.9306</td>
+              </tr>
+              <tr>
+                <td class="num">800</td>
+                <td class="num">3</td>
+                <td>on</td>
+                <td class="num">11</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.8750</td>
+                <td class="num">0.9750</td>
+                <td class="num">0.9500</td>
+              </tr>
+              <tr>
+                <td class="num">800</td>
+                <td class="num">5</td>
+                <td>off</td>
+                <td class="num">11</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.9000</td>
+                <td class="num">0.9167</td>
+                <td class="num">0.9389</td>
+              </tr>
+              <tr class="is-best">
+                <td class="num">800</td>
+                <td class="num">5</td>
+                <td>on</td>
+                <td class="num">11</td>
+                <td class="num">1.0000</td>
+                <td class="num">0.9500</td>
+                <td class="num">0.9750</td>
+                <td class="num">0.9750</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="meta">Composite = equal-weight mean of Hit@k, Recall@k, and MRR. Rerank model: <code>cross-encoder/ms-marco-MiniLM-L-6-v2</code>, candidate pool 10.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="stack-title">
+      <div class="section-head">
+        <h2 id="stack-title">Tech stack</h2>
+      </div>
+      <div class="stack-grid">
+        <div class="panel">
+          <h3>Backend</h3>
+          <ul class="plain-list">
+            <li>Python, Flask</li>
+            <li>FAISS vector search</li>
+            <li>Sentence Transformers (<code>all-MiniLM-L6-v2</code>)</li>
+            <li>Cross-encoder reranker (<code>ms-marco-MiniLM-L-6-v2</code>)</li>
+            <li>Groq API for grounded generation and judging</li>
+            <li>PyMuPDF for PDF text extraction</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Frontend</h3>
+          <ul class="plain-list">
+            <li>React, Vite, TypeScript</li>
+            <li>Plain CSS design system</li>
+            <li>Chat, documents, and evaluation views</li>
+            <li>Static showcase page in <code>docs/</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="run-title">
+      <div class="section-head">
+        <h2 id="run-title">How to run locally</h2>
+        <p class="section-sub">Requires Python 3.10+, Node.js 18+, and a Groq API key.</p>
+      </div>
+      <div class="panel">
+        <pre><code># Backend
+cd backend
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env            # Add your Groq API key
+python run.py
+
+# Frontend
+cd frontend
+npm install
+npm run dev</code></pre>
+        <p class="meta">
+          Optional: <code>cd backend</code> then <code>python build_index.py</code>,
+          <code>python run_evaluation.py</code>, or <code>python run_experiments.py</code>.
+        </p>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>Backend runs locally; this page is a project showcase.</p>
+      <p class="footer-links">
+        <a href="https://github.com/Manikandan2815/ContextIQ" target="_blank" rel="noopener noreferrer">GitHub repository</a>
+      </p>
+    </footer>
+  </main>
+</body>
+</html>
